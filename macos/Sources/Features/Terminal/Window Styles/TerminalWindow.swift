@@ -5,6 +5,13 @@ import GhosttyKit
 /// The base class for all standalone, "normal" terminal windows. This sets the basic
 /// style and configuration of the window based on the app configuration.
 class TerminalWindow: NSWindow {
+    /// Whether the system-wide NSWindowShouldDragOnGesture default is enabled.
+    /// When true and .titled is absent, we re-implement the Cmd+Ctrl drag gesture
+    /// that AppKit normally handles internally for titled windows.
+    private static let shouldDragOnGesture: Bool = {
+        UserDefaults.standard.bool(forKey: "NSWindowShouldDragOnGesture")
+    }()
+
     /// Posted when a terminal window awakes from nib.
     static let terminalDidAwake = Notification.Name("TerminalWindowDidAwake")
 
@@ -185,6 +192,16 @@ class TerminalWindow: NSWindow {
         }
 
         if tabTitleEditor.handleRightMouseDown(event) {
+            return
+        }
+
+        // When .titled is removed (window-decoration=none), AppKit's built-in
+        // NSWindowShouldDragOnGesture handling is disabled. Re-implement it.
+        if Self.shouldDragOnGesture &&
+            !styleMask.contains(.titled) &&
+            event.type == .leftMouseDown &&
+            event.modifierFlags.contains([.command, .control]) {
+            performDrag(with: event)
             return
         }
 
